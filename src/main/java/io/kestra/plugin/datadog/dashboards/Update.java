@@ -51,25 +51,30 @@ public class Update extends AbstractDatadogTask implements RunnableTask<Dashboar
     private Property<@Pattern(regexp = Dashboards.ID_PATTERN) String> dashboardId;
 
     @NotNull
-    @Schema(title = "Dashboard definition", description = "The complete Datadog v1 dashboard JSON object. Known server fields are removed.")
+    @Schema(title = "Dashboard definition", description = """
+        The complete Datadog v1 dashboard JSON object. Known server fields are removed.
+        """)
     @PluginProperty(group = "main")
     @ToString.Exclude
     private Property<Map<String, Object>> definition;
 
-    @Schema(title = "Dry run", description = "False by default. Reads the dashboard and returns the supplied fields that differ, without writing. Needs dashboards_read instead of dashboards_write.")
+    @Schema(title = "Dry run", description = """
+        False by default. Reads the dashboard and returns the supplied fields that differ, without writing.
+        Needs dashboards_read instead of dashboards_write.
+        """)
     @PluginProperty(group = "advanced")
     private Property<Boolean> dryRun;
 
     @Override
     public DashboardOutput run(RunContext context) throws Exception {
         var rId = context.render(dashboardId).as(String.class).orElseThrow(() -> new IllegalArgumentException("dashboardId is required"));
-        var body = Dashboards.definition(context.render(definition).asMap(String.class, Object.class));
+        var rDefinition = Dashboards.definition(context.render(definition).asMap(String.class, Object.class));
         try (var client = client(context, true)) {
             if (context.render(dryRun).as(Boolean.class).orElse(false)) {
                 var current = client.get(Dashboards.path(rId), Map.of()).map();
-                return DashboardOutput.builder().dashboardId(rId).dashboard(body).diff(Dashboards.diff(current, body)).dryRun(true).build();
+                return DashboardOutput.builder().dashboardId(rId).dashboard(rDefinition).diff(Dashboards.diff(current, rDefinition)).dryRun(true).build();
             }
-            return DashboardOutput.of(client.put(Dashboards.path(rId), body).map());
+            return DashboardOutput.of(client.put(Dashboards.path(rId), rDefinition).map());
         }
     }
 }

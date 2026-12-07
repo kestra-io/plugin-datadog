@@ -65,7 +65,9 @@ public class Export extends AbstractDatadogTask implements RunnableTask<Export.O
     @PluginProperty(group = "processing")
     private Property<Format> format;
 
-    @Schema(title = "Fetch type", description = "STORE writes the definitions in format. FETCH returns definitions, FETCH_ONE returns row and NONE returns only size.", defaultValue = "STORE")
+    @Schema(title = "Fetch type", description = """
+        STORE writes the definitions in format. FETCH returns definitions, FETCH_ONE returns row and NONE returns only size.
+        """, defaultValue = "STORE")
     @PluginProperty(group = "processing")
     private Property<FetchType> fetchType;
 

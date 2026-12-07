@@ -69,6 +69,9 @@ public class Apply extends AbstractDatadogTask implements RunnableTask<Apply.Out
 
 
         Each definition needs a title and must carry the managingTag in its tags. Maximum 100 definitions.
+        Only the supplied fields are compared and written. A field left out of a definition is kept on the dashboard,
+        and that includes a nested key such as a widget `title`, so removing a nested key is not detected.
+        To remove a field from a dashboard, use Update, which replaces the whole definition.
         Use Export with format ION for a file input.
         """, anyOf = {String.class, List.class, Map.class})
     @PluginProperty(dynamic = true, group = "main")
@@ -76,16 +79,23 @@ public class Apply extends AbstractDatadogTask implements RunnableTask<Apply.Out
     private Object from;
 
     @NotNull
-    @Schema(title = "Managing team tag", description = "A `team:<name>` tag that marks the dashboards this task owns. Every definition must have it in `tags`. A dashboard is matched by its exact title and this tag.")
+    @Schema(title = "Managing team tag", description = """
+        A `team:<name>` tag that marks the dashboards this task owns. Every definition must have it in `tags`.
+        A dashboard is matched by its exact title and this tag.
+        """)
     @PluginProperty(group = "main")
     private Property<@Pattern(regexp = "team:[^\\s:]+") String> managingTag;
 
-    @Schema(title = "Dry run", description = "False by default. Computes the diff and the proposed action and writes nothing.")
+    @Schema(title = "Dry run", description = """
+        False by default. Computes the diff and the proposed action and writes nothing.
+        """)
     @PluginProperty(group = "advanced")
     private Property<Boolean> dryRun;
 
     @Builder.Default
-    @Schema(title = "Fetch type", description = "FETCH returns rows, FETCH_ONE returns row, STORE returns an ION uri and NONE returns only the count.", defaultValue = "FETCH")
+    @Schema(title = "Fetch type", description = """
+        FETCH returns rows, FETCH_ONE returns row, STORE returns an ION uri and NONE returns only the count.
+        """, defaultValue = "FETCH")
     @PluginProperty(group = "processing")
     private Property<FetchType> fetchType = Property.ofValue(FetchType.FETCH);
 
@@ -93,7 +103,7 @@ public class Apply extends AbstractDatadogTask implements RunnableTask<Apply.Out
     public Output run(RunContext context) throws Exception {
         var rTag = context.render(managingTag).as(String.class).orElseThrow(() -> new IllegalArgumentException("managingTag is required"));
         var rDryRun = context.render(dryRun).as(Boolean.class).orElse(false);
-        var desired = read(context, rTag);
+        var rDefinitions = read(context, rTag);
 
         try (var client = client(context, true)) {
             var summaries = Dashboards.collect(client, DatadogClient.query(), MAX_LOOKUP + 1);
@@ -103,7 +113,7 @@ public class Apply extends AbstractDatadogTask implements RunnableTask<Apply.Out
 
             // Finish the lookup of the whole batch before any write.
             var plans = new ArrayList<Plan>();
-            for (var definition : desired) {
+            for (var definition : rDefinitions) {
                 var title = (String) definition.get("title");
                 String id = null;
                 var current = Map.<String, Object>of();
@@ -125,6 +135,7 @@ public class Apply extends AbstractDatadogTask implements RunnableTask<Apply.Out
                 plans.add(new Plan(title, id, action, Dashboards.merge(current, definition), changes));
             }
 
+            var logger = context.logger();
             var results = new ArrayList<Result>();
             for (var plan : plans) {
                 var id = plan.id();
@@ -133,6 +144,7 @@ public class Apply extends AbstractDatadogTask implements RunnableTask<Apply.Out
                         ? client.post(Dashboards.PATH, plan.body()).map()
                         : client.put(Dashboards.path(plan.id()), plan.body()).map()).getDashboardId();
                 }
+                logger.info("{}{} dashboard `{}` ({})", rDryRun ? "Dry run: " : "", plan.action(), plan.title(), id);
                 results.add(Result.builder().title(plan.title()).dashboardId(id).action(plan.action()).diff(plan.changes()).build());
             }
             var result = DatadogFetch.apply(context, context.render(fetchType).as(FetchType.class).orElse(FetchType.FETCH), results);

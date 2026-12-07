@@ -1,11 +1,21 @@
 package io.kestra.plugin.datadog.dashboards;
 
+import io.kestra.core.models.executions.LogEntry;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
 import io.kestra.core.serializers.JacksonMapper;
+import io.kestra.core.queues.QueueFactoryInterface;
+import io.kestra.core.queues.QueueInterface;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.core.utils.TestsUtils;
 import io.kestra.plugin.datadog.AbstractDatadogTest;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import org.junit.jupiter.api.Test;
+import org.slf4j.event.Level;
+
+import java.time.Duration;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +25,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ApplyTest extends AbstractDatadogTest {
     static final String TAG = "team:platform";
+
+    @Inject
+    @Named(QueueFactoryInterface.WORKERTASKLOG_NAMED)
+    private QueueInterface<LogEntry> logQueue;
 
     static Map<String, Object> definition() {
         var widget = new LinkedHashMap<String, Object>(Map.of("definition", new LinkedHashMap<>(Map.of("type", "note", "content", "Orders"))));
@@ -193,5 +207,54 @@ class ApplyTest extends AbstractDatadogTest {
             .apiUrl(Property.ofValue(server.url())).dashboardIds(Property.ofValue(java.util.List.of("abc-def-ghi"))).build().run(context);
         var output = task().from(exported.getUri().toString()).build().run(context);
         assertEquals(Apply.Action.UNCHANGED, output.getResults().getFirst().getAction());
+    }
+
+    @Test
+    void logsEachDashboardActionWithoutDefinitionContentOrKeys() throws Exception {
+        var logs = new CopyOnWriteArrayList<LogEntry>();
+        var receive = TestsUtils.receive(logQueue, either -> logs.add(either.getLeft()));
+        server.reply("GET", "/api/v1/dashboard", 200, "{\"dashboards\":[]}");
+        server.reply("POST", "/api/v1/dashboard", 200, json(stored("abc-def-ghi")));
+        var apply = task().build();
+
+        apply.run(TestsUtils.mockRunContext(runContextFactory, apply, Map.of()));
+
+        var line = TestsUtils.awaitLog(logs, l -> apply.getId().equals(l.getTaskId()) && l.getLevel() == Level.INFO && l.getMessage().contains("dashboard `Orders`"));
+        receive.blockLast(Duration.ofMillis(100));
+        assertEquals("CREATED dashboard `Orders` (abc-def-ghi)", line.getMessage());
+        assertTrue(logs.stream().noneMatch(l -> l.getMessage().contains(API_KEY) || l.getMessage().contains(APP_KEY) || l.getMessage().contains("layout_type")));
+    }
+
+    @Test
+    void aDryRunLogsTheProposedActionAndWritesNothing() throws Exception {
+        var logs = new CopyOnWriteArrayList<LogEntry>();
+        var receive = TestsUtils.receive(logQueue, either -> logs.add(either.getLeft()));
+        existing("abc-def-ghi");
+        var desired = definition();
+        desired.put("description", "changed");
+        var apply = task().from(desired).dryRun(Property.ofValue(true)).build();
+
+        apply.run(TestsUtils.mockRunContext(runContextFactory, apply, Map.of()));
+
+        var line = TestsUtils.awaitLog(logs, l -> apply.getId().equals(l.getTaskId()) && l.getMessage().contains("dashboard `Orders`"));
+        receive.blockLast(Duration.ofMillis(100));
+        assertEquals("Dry run: UPDATED dashboard `Orders` (abc-def-ghi)", line.getMessage());
+        assertTrue(server.requests.stream().noneMatch(r -> r.method().equals("PUT") || r.method().equals("POST")));
+    }
+
+    @Test
+    void aNestedKeyRemovedFromTheDefinitionIsNotReportedAsAChange() throws Exception {
+        existing("abc-def-ghi");
+        var desired = definition();
+        @SuppressWarnings("unchecked")
+        var widget = (Map<String, Object>) ((List<Object>) desired.get("widgets")).getFirst();
+        @SuppressWarnings("unchecked")
+        var inner = (Map<String, Object>) widget.get("definition");
+        inner.remove("content");
+
+        var output = task().from(desired).build().run(runContext());
+
+        assertEquals(Apply.Action.UNCHANGED, output.getResults().getFirst().getAction());
+        assertTrue(server.requests.stream().noneMatch(r -> r.method().equals("PUT")));
     }
 }

@@ -44,23 +44,29 @@ import java.util.Map;
     """))
 public class Create extends AbstractDatadogTask implements RunnableTask<DashboardOutput> {
     @NotNull
-    @Schema(title = "Dashboard definition", description = "Datadog v1 dashboard JSON object. Datadog requires `title`, `layout_type` and `widgets` and validates the rest. Known server fields are removed.")
+    @Schema(title = "Dashboard definition", description = """
+        Datadog v1 dashboard JSON object. Datadog requires `title`, `layout_type` and `widgets` and validates the rest.
+        Known server fields are removed.
+        """)
     @PluginProperty(group = "main")
     @ToString.Exclude
     private Property<Map<String, Object>> definition;
 
-    @Schema(title = "Dry run", description = "False by default. Returns the definition that would be sent and creates nothing. Datadog has no validation call for dashboards, so a dry run cannot check widgets.")
+    @Schema(title = "Dry run", description = """
+        False by default. Returns the definition that would be sent and creates nothing.
+        Datadog has no validation call for dashboards, so a dry run cannot check widgets.
+        """)
     @PluginProperty(group = "advanced")
     private Property<Boolean> dryRun;
 
     @Override
     public DashboardOutput run(RunContext context) throws Exception {
-        var body = Dashboards.definition(context.render(definition).asMap(String.class, Object.class));
+        var rDefinition = Dashboards.definition(context.render(definition).asMap(String.class, Object.class));
         if (context.render(dryRun).as(Boolean.class).orElse(false)) {
-            return DashboardOutput.builder().dashboard(body).dryRun(true).build();
+            return DashboardOutput.builder().dashboard(rDefinition).dryRun(true).build();
         }
         try (var client = client(context, true)) {
-            return DashboardOutput.of(client.post(Dashboards.PATH, body).map());
+            return DashboardOutput.of(client.post(Dashboards.PATH, rDefinition).map());
         }
     }
 }

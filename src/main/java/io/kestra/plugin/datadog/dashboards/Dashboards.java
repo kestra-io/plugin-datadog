@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Helpers shared by the dashboard tasks: the list call, the writable fields of a definition and the field diff. */
 final class Dashboards {
     static final String PATH = "/api/v1/dashboard";
     static final String ID_PATTERN = "[A-Za-z0-9_-]+";
@@ -27,7 +26,6 @@ final class Dashboards {
         return "%s/%s".formatted(PATH, id);
     }
 
-    /** Reads dashboard summaries page by page, at most {@code limit} of them. */
     static List<Map<String, Object>> collect(DatadogClient client, Map<String, Object> params, int limit) throws Exception {
         var rows = new ArrayList<Map<String, Object>>();
         while (rows.size() < limit) {
@@ -49,7 +47,6 @@ final class Dashboards {
         return rows;
     }
 
-    /** The fields Datadog accepts back: the server-owned ones are removed. */
     static Map<String, Object> writable(Map<String, Object> source) {
         var result = new LinkedHashMap<String, Object>();
         source.forEach((key, value) -> {
