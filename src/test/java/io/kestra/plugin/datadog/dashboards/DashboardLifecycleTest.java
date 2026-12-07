@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,7 +54,7 @@ class DashboardLifecycleTest extends AbstractDatadogTest {
 
     private Export.ExportBuilder<?, ?> export() {
         return Export.builder().id(IdUtils.create()).type(Export.class.getName()).apiKey(Property.ofValue(API_KEY))
-            .appKey(Property.ofValue(APP_KEY)).apiUrl(Property.ofValue(server.url())).dashboardIds(Property.ofValue(java.util.List.of("abc-def-ghi")));
+            .appKey(Property.ofValue(APP_KEY)).apiUrl(Property.ofValue(server.url())).dashboardIds(Property.ofValue(List.of("abc-def-ghi")));
     }
 
     @Test
@@ -155,7 +156,7 @@ class DashboardLifecycleTest extends AbstractDatadogTest {
 
     @Test
     void listFollowsPagesUntilAShortOneAndSendsTheFilters() throws Exception {
-        var first = java.util.stream.IntStream.range(0, 100).mapToObj(i -> Map.of("id", "id-%d".formatted(i), "title", "Dashboard %d".formatted(i))).toList();
+        var first = IntStream.range(0, 100).mapToObj(i -> Map.of("id", "id-%d".formatted(i), "title", "Dashboard %d".formatted(i))).toList();
         server.reply("GET", "/api/v1/dashboard", 200, json(Map.of("dashboards", first)));
         server.reply("GET", "/api/v1/dashboard", 200, json(Map.of("dashboards", List.of(Map.of("id", "last", "title", "Last")))));
         var output = list().shared(Property.ofValue(true)).build().run(runContext());
@@ -172,7 +173,7 @@ class DashboardLifecycleTest extends AbstractDatadogTest {
     @Test
     void listStopsAtMaxDashboardsAndStoresIon() throws Exception {
         var context = runContext();
-        var page = java.util.stream.IntStream.range(0, 5).mapToObj(i -> Map.of("id", "id-%d".formatted(i), "title", "Dashboard %d".formatted(i))).toList();
+        var page = IntStream.range(0, 5).mapToObj(i -> Map.of("id", "id-%d".formatted(i), "title", "Dashboard %d".formatted(i))).toList();
         server.reply("GET", "/api/v1/dashboard", 200, json(Map.of("dashboards", page)));
         var output = list().maxDashboards(Property.ofValue(3)).fetchType(Property.ofValue(FetchType.STORE)).build().run(context);
         assertEquals(3, output.getSize());
@@ -217,12 +218,12 @@ class DashboardLifecycleTest extends AbstractDatadogTest {
 
     @Test
     void exportRejectsAnEmptyIdListAndAFormatWithoutStore() throws Exception {
-        assertThrows(IllegalArgumentException.class, () -> export().dashboardIds(Property.ofValue(java.util.List.of())).build().run(runContext()));
+        assertThrows(IllegalArgumentException.class, () -> export().dashboardIds(Property.ofValue(List.of())).build().run(runContext()));
         var error = assertThrows(IllegalArgumentException.class,
             () -> export().format(Property.ofValue(Export.Format.YAML)).fetchType(Property.ofValue(FetchType.FETCH)).build().run(runContext()));
         assertTrue(error.getMessage().contains("STORE"));
 
-        var bad = export().dashboardIds(Property.ofValue(java.util.List.of("abc-def-ghi", "../monitor"))).build();
+        var bad = export().dashboardIds(Property.ofValue(List.of("abc-def-ghi", "../monitor"))).build();
         assertThrows(Exception.class, () -> bad.run(runContextFactory.of(bad, Map.of())));
         assertTrue(server.requests.isEmpty());
     }

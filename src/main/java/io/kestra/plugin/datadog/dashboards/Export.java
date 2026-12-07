@@ -57,11 +57,15 @@ public class Export extends AbstractDatadogTask implements RunnableTask<Export.O
     private static final int MAX_DASHBOARDS = 100;
 
     @NotNull
-    @Schema(title = "Dashboard ids", description = "Between 1 and 100 ids.")
+    @Schema(title = "Dashboard ids", description = """
+        Between 1 and 100 ids.
+        """)
     @PluginProperty(group = "main")
     private Property<List<@Pattern(regexp = Dashboards.ID_PATTERN) String>> dashboardIds;
 
-    @Schema(title = "File format", description = "ION by default, with one definition per row for Apply. YAML writes one document for editing.")
+    @Schema(title = "File format", description = """
+        ION by default, with one definition per row for Apply. YAML writes one document for editing.
+        """)
     @PluginProperty(group = "processing")
     private Property<Format> format;
 

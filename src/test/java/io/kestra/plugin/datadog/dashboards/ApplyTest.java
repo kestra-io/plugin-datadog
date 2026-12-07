@@ -3,9 +3,9 @@ package io.kestra.plugin.datadog.dashboards;
 import io.kestra.core.models.executions.LogEntry;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
-import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.core.queues.QueueFactoryInterface;
 import io.kestra.core.queues.QueueInterface;
+import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
 import io.kestra.plugin.datadog.AbstractDatadogTest;
@@ -15,11 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.event.Level;
 
 import java.time.Duration;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -204,7 +203,7 @@ class ApplyTest extends AbstractDatadogTest {
         var context = runContext();
         existing("abc-def-ghi");
         var exported = Export.builder().id(IdUtils.create()).type(Export.class.getName()).apiKey(Property.ofValue(API_KEY)).appKey(Property.ofValue(APP_KEY))
-            .apiUrl(Property.ofValue(server.url())).dashboardIds(Property.ofValue(java.util.List.of("abc-def-ghi"))).build().run(context);
+            .apiUrl(Property.ofValue(server.url())).dashboardIds(Property.ofValue(List.of("abc-def-ghi"))).build().run(context);
         var output = task().from(exported.getUri().toString()).build().run(context);
         assertEquals(Apply.Action.UNCHANGED, output.getResults().getFirst().getAction());
     }

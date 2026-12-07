@@ -41,7 +41,9 @@ import java.util.Map;
     """))
 public class Get extends AbstractDatadogTask implements RunnableTask<DashboardOutput> {
     @NotNull
-    @Schema(title = "Dashboard id", description = "The identifier in the dashboard URL, for example `abc-def-ghi`.")
+    @Schema(title = "Dashboard id", description = """
+        The identifier in the dashboard URL, for example `abc-def-ghi`.
+        """)
     @PluginProperty(group = "main")
     private Property<@Pattern(regexp = Dashboards.ID_PATTERN) String> dashboardId;
 

@@ -49,7 +49,9 @@ public class Delete extends AbstractDatadogTask implements RunnableTask<Delete.O
     @PluginProperty(group = "main")
     private Property<@Pattern(regexp = Dashboards.ID_PATTERN) String> dashboardId;
 
-    @Schema(title = "Ignore a missing dashboard", description = "False by default.")
+    @Schema(title = "Ignore a missing dashboard", description = """
+        False by default.
+        """)
     @PluginProperty(group = "reliability")
     private Property<Boolean> ignoreNotFound;
 

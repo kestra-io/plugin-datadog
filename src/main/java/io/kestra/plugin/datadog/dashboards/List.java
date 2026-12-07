@@ -48,15 +48,21 @@ import java.util.Map;
 public class List extends AbstractDatadogTask implements RunnableTask<List.Output> {
     private static final int DEFAULT_MAX = 1000;
 
-    @Schema(title = "Shared dashboards filter", description = "True returns only the shared dashboards, false only the others.")
+    @Schema(title = "Shared dashboards filter", description = """
+        True returns only the shared dashboards, false only the others.
+        """)
     @PluginProperty(group = "processing")
     private Property<Boolean> shared;
 
-    @Schema(title = "Deleted dashboards filter", description = "True returns only the deleted dashboards.")
+    @Schema(title = "Deleted dashboards filter", description = """
+        True returns only the deleted dashboards.
+        """)
     @PluginProperty(group = "processing")
     private Property<Boolean> deleted;
 
-    @Schema(title = "Maximum number of dashboards", description = "Stops after this many dashboards, between 1 and 10000.", defaultValue = "1000")
+    @Schema(title = "Maximum number of dashboards", description = """
+        Stops after this many dashboards, between 1 and 10000.
+        """, defaultValue = "1000")
     @PluginProperty(group = "processing")
     private Property<@Min(1) @Max(10000) Integer> maxDashboards;
 
