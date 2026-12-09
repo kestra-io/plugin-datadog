@@ -1,13 +1,13 @@
 # How to use the Datadog plugin
 
-This plugin sends events, custom metrics and logs to Datadog and queries telemetry from flows. Monitor tasks create, update, reconcile, search and export definitions or check them before a change. Downtime tasks mute monitors during maintenance. A polling trigger starts a flow when monitors go into alert. Each task and the trigger have their own documentation page with full examples.
+This plugin sends events, custom metrics and logs to Datadog and queries telemetry from flows. Monitor tasks create, update, reconcile, search and export definitions or check them before a change. Dashboard tasks list, read, create, replace, delete, export and reconcile dashboards. Downtime tasks mute monitors during maintenance. A polling trigger starts a flow when monitors go into alert. Each task and the trigger have their own documentation page with full examples.
 
 ## Authentication
 
 Datadog uses two keys and what a call needs depends on whether it sends or reads data.
 
 - `apiKey` identifies the organization. Every task needs it.
-- `appKey` is an application key. Datadog asks for it on the calls that read data or manage monitors and downtimes. Create it with only the scopes the flow needs.
+- `appKey` is an application key. Datadog asks for it on the calls that read data or manage monitors, dashboards and downtimes. Create it with only the scopes the flow needs.
 
 | Component | Keys | Scope of the application key |
 |---|---|---|
@@ -16,6 +16,9 @@ Datadog uses two keys and what a call needs depends on whether it sends or reads
 | `monitors.List`, `monitors.Get`, `monitors.Search`, `monitors.Export`, `monitors.Configuration`, `monitors.Validate`, `monitors.CanDelete`, `monitors.StateChange` | `apiKey`, `appKey` | `monitors_read` |
 | `monitors.Create`, `monitors.Update`, `monitors.Delete` | `apiKey`, `appKey` | `monitors_write` for writes; `monitors_read` for dry runs |
 | `monitors.Apply` | `apiKey`, `appKey` | `monitors_read` and `monitors_write` for writes; `monitors_read` for dry runs |
+| `dashboards.List`, `dashboards.Get`, `dashboards.Export` | `apiKey`, `appKey` | `dashboards_read` |
+| `dashboards.Create`, `dashboards.Update`, `dashboards.Delete` | `apiKey`, `appKey` | `dashboards_write` for writes; `dashboards_read` for dry runs |
+| `dashboards.Apply` | `apiKey`, `appKey` | `dashboards_read` and `dashboards_write` for writes; `dashboards_read` for dry runs |
 | `downtimes.Create`, `downtimes.Cancel` | `apiKey`, `appKey` | `monitors_downtime` |
 | `logs.Search` | `apiKey`, `appKey` | `logs_read_data` |
 
@@ -103,6 +106,47 @@ Exports definition fields while removing known server-only fields. The default `
 `Configuration` reads `NOTIFICATION_RULES`, `POLICIES` or `TEMPLATES` from the v2 API. Set `resourceId` to read one object or omit it to list that resource. Notification rules are paged. Policy and template lists have no paging parameters. Exceeding `maxResults` fails instead of truncating the result. Both tasks support `fetchType`.
 
 Authentication keys are sent in request headers and excluded from task string output.
+
+### dashboards.List and dashboards.Get
+
+`List` reads dashboard summaries (id, title, author and dates) page by page up to `maxDashboards` (1000 by default). `shared` and `deleted` filter the list. `fetchType` returns them in the output (`FETCH`), as the first one (`FETCH_ONE`), in internal storage (`STORE`) or only the count (`NONE`). `Get` reads one dashboard with its widgets by `dashboardId`, the identifier in the dashboard URL.
+
+### dashboards.Create, dashboards.Update and dashboards.Delete
+
+`Create` sends one `definition` object using Datadog's API field names. Datadog requires `title`, `layout_type` and `widgets` and validates the rest. Known server fields such as `id` and `url` are removed first. A second `Create` makes a second dashboard.
+
+`Update` replaces the whole dashboard identified by `dashboardId`, as Datadog does for a `PUT`, so give the complete definition. Use `Apply` to keep the fields that are not supplied. `Delete` removes the dashboard. Only HTTP 404 can be ignored with `ignoreNotFound: true`.
+
+Datadog has no validation call for dashboards. `Create.dryRun: true` returns the definition that would be sent and makes no request. `Update.dryRun: true` reads the dashboard and returns the supplied fields that differ. `Delete.dryRun: true` reads the dashboard to check that it exists. A dry run cannot check widgets, so Datadog can still refuse a definition that passed.
+
+### dashboards.Apply
+
+Reconciles dashboards with a `managingTag`, a `team:<name>` tag. Each definition needs a `title` and must carry the tag in its `tags`. A dashboard matches when its title is exactly the same and it has the tag. Two matching dashboards fail the run and no match creates a dashboard. Duplicate titles in the input fail too.
+
+`from` accepts an inline map, a list of maps, a JSON string or an ION file URI through Kestra's `Data` input, up to 100 definitions. Only the supplied top-level fields are replaced, so the other fields keep their value. An object is compared on the fields you supply: a default that Datadog adds or the id it gives a widget is not a change. The output reports `CREATED`, `UPDATED` or `UNCHANGED` with a field diff. Removing a nested key, such as a widget `title`, from a definition is not detected: the key stays on the dashboard and the run reports `UNCHANGED`. Use `Update`, which replaces the whole definition, to remove a field. Each dashboard is logged at INFO with its action, title and id.
+
+`dryRun: true` reads the current dashboards and reports the proposed action without writing. The whole batch is looked up before the first write. Run serially for each title because Datadog has no atomic upsert. A batch is not transactional. `fetchType` selects full results, the first result, an ION result file or a count.
+
+```yaml
+id: preview_datadog_dashboards
+namespace: company.observability
+tasks:
+  - id: apply
+    type: io.kestra.plugin.datadog.dashboards.Apply
+    apiKey: "{{ secret('DATADOG_API_KEY') }}"
+    appKey: "{{ secret('DATADOG_APP_KEY') }}"
+    managingTag: team:platform
+    dryRun: true
+    from:
+      - title: Orders
+        layout_type: ordered
+        tags: ["team:platform"]
+        widgets: []
+```
+
+### dashboards.Export
+
+Exports the definitions of `dashboardIds` (1 to 100) while removing the fields that only Datadog sets. The default `format: ION` has one definition per row and can feed `Apply.from`. Set `format: YAML` for an editable document. `fetchType` defaults to `STORE`. `FETCH`, `FETCH_ONE` and `NONE` return definitions, one definition or a count instead. `format` applies only to `STORE`.
 
 ### downtimes.Create and downtimes.Cancel
 
