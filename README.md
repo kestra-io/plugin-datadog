@@ -55,6 +55,8 @@
   - `monitors.Apply` reconciles tagged monitor definitions and reports field changes.
   - `monitors.Validate` and `monitors.CanDelete` check definitions and deletion dependencies without saving changes.
   - `monitors.Search`, `monitors.Export` and `monitors.Configuration` search monitors, export their definitions and read notification rules, policies or templates.
+  - `dashboards.List`, `dashboards.Get`, `dashboards.Create`, `dashboards.Update` and `dashboards.Delete` list and manage dashboards.
+  - `dashboards.Apply` reconciles dashboard definitions by title and team tag and reports field changes. `dashboards.Export` writes definitions to ION or YAML.
   - `downtimes.Create` and `downtimes.Cancel` mute monitors for a limited time and unmute them.
   - `logs.Send` sends log entries.
   - `logs.Search` searches the logs.
@@ -67,8 +69,9 @@
 Provide the keys through Kestra secrets, for example `{{ secret('DATADOG_API_KEY') }}`.
 
 - `apiKey` is needed by every task.
-- `appKey` is needed by all monitor tasks and the `monitors.StateChange` trigger, `metrics.Query`, `downtimes.Create`, `downtimes.Cancel` and `logs.Search`.
+- `appKey` is needed by all monitor and dashboard tasks and the `monitors.StateChange` trigger, `metrics.Query`, `downtimes.Create`, `downtimes.Cancel` and `logs.Search`.
 - Monitor reads need `monitors_read`. `monitors.Create`, `monitors.Update` and `monitors.Delete` need `monitors_write`. `monitors.Apply` needs both scopes. A `dryRun` uses read and validation endpoints that need `monitors_read` without saving changes.
+- Dashboard reads (`dashboards.List`, `dashboards.Get`, `dashboards.Export`) need `dashboards_read`. `dashboards.Create`, `dashboards.Update` and `dashboards.Delete` need `dashboards_write`. `dashboards.Apply` needs both. A `dryRun` needs `dashboards_read` only. Datadog has no validation call for dashboards, so a dry run cannot check widgets.
 - `site` selects the Datadog site of the organization (`datadoghq.com` by default, `datadoghq.eu`, `us3.datadoghq.com` and so on). A key only works on the site that created it.
 
 See [the plugin documentation](src/main/resources/doc/io.kestra.plugin.datadog.md) for the scopes each call needs and for the behavior of each task and of the trigger.

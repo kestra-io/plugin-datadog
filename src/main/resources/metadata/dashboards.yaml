@@ -1,0 +1,8 @@
+group: io.kestra.plugin.datadog.dashboards
+name: "dashboards"
+title: "Datadog dashboards"
+description: "Manage Datadog dashboard definitions from Kestra flows."
+body: "List, read, create, replace or delete dashboards. Export definitions to ION or YAML and apply them with a dry run and a field diff."
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"
