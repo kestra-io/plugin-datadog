@@ -1,13 +1,13 @@
 # How to use the Datadog plugin
 
-This plugin sends events, custom metrics and logs to Datadog and queries telemetry from flows. Monitor tasks create, update, reconcile, search and export definitions or check them before a change. Dashboard tasks list, read, create, replace, delete, export and reconcile dashboards. Downtime tasks mute monitors during maintenance. A polling trigger starts a flow when monitors go into alert. Each task and the trigger have their own documentation page with full examples.
+This plugin sends events, custom metrics and logs to Datadog and queries telemetry from flows. Monitor tasks create, update, reconcile, search and export definitions or check them before a change. Dashboard tasks list, read, create, replace, delete, export and reconcile dashboards. SLO tasks list, read, create, replace and delete service level objectives, read their history and stop a flow when the error budget is low. Downtime tasks mute monitors during maintenance. A polling trigger starts a flow when monitors go into alert. Each task and the trigger have their own documentation page with full examples.
 
 ## Authentication
 
 Datadog uses two keys and what a call needs depends on whether it sends or reads data.
 
 - `apiKey` identifies the organization. Every task needs it.
-- `appKey` is an application key. Datadog asks for it on the calls that read data or manage monitors, dashboards and downtimes. Create it with only the scopes the flow needs.
+- `appKey` is an application key. Datadog asks for it on the calls that read data or manage monitors, dashboards, SLOs and downtimes. Create it with only the scopes the flow needs.
 
 | Component | Keys | Scope of the application key |
 |---|---|---|
@@ -19,6 +19,8 @@ Datadog uses two keys and what a call needs depends on whether it sends or reads
 | `dashboards.List`, `dashboards.Get`, `dashboards.Export` | `apiKey`, `appKey` | `dashboards_read` |
 | `dashboards.Create`, `dashboards.Update`, `dashboards.Delete` | `apiKey`, `appKey` | `dashboards_write` for writes; `dashboards_read` for dry runs |
 | `dashboards.Apply` | `apiKey`, `appKey` | `dashboards_read` and `dashboards_write` for writes; `dashboards_read` for dry runs |
+| `slos.List`, `slos.Get`, `slos.History`, `slos.Check` | `apiKey`, `appKey` | `slos_read` |
+| `slos.Create`, `slos.Update`, `slos.Delete` | `apiKey`, `appKey` | `slos_write` for writes; `slos_read` for dry runs |
 | `downtimes.Create`, `downtimes.Cancel` | `apiKey`, `appKey` | `monitors_downtime` |
 | `logs.Search` | `apiKey`, `appKey` | `logs_read_data` |
 
@@ -147,6 +149,39 @@ tasks:
 ### dashboards.Export
 
 Exports the definitions of `dashboardIds` (1 to 100) while removing the fields that only Datadog sets. The default `format: ION` has one definition per row and can feed `Apply.from`. Set `format: YAML` for an editable document. `fetchType` defaults to `STORE`. `FETCH`, `FETCH_ONE` and `NONE` return definitions, one definition or a count instead. `format` applies only to `STORE`.
+
+### slos.List and slos.Get
+
+`List` reads SLO definitions page by page up to `maxSlos` (1000 by default). `ids`, `query`, `tagsQuery`, `metricsQuery` and `deleted` are the filters of the Datadog list call. `fetchType` returns them in the output (`FETCH`), returns the first one (`FETCH_ONE`), stores them as an ION file (`STORE`) or returns only the count (`NONE`). `Get` reads one SLO by `sloId` and can add the ids of the monitors that alert on it with `withConfiguredAlertIds`.
+
+### slos.Create, slos.Update and slos.Delete
+
+`Create` sends one `definition` object using Datadog's API field names. Datadog requires `name`, `type` and `thresholds` and validates the rest. Known server fields such as `id` and `creator` are removed from the definition first. Every run creates a new SLO.
+
+`Update` replaces the whole SLO identified by `sloId`, as Datadog does for a `PUT`, so give the complete definition. `Delete` removes the SLO. Datadog refuses to delete an SLO that a monitor or a dashboard still uses and the task does not force it. Only HTTP 404 can be ignored with `ignoreNotFound: true`.
+
+Datadog has no validation call for SLOs. `Create.dryRun: true` returns the definition that would be sent and makes no request. `Update.dryRun: true` and `Delete.dryRun: true` read the SLO to check that it exists. A dry run cannot check the definition, so Datadog can still refuse one that passed.
+
+### slos.History and slos.Check
+
+`History` returns the SLI history of one SLO over a window given in Unix epoch seconds (`from` and `to`), as Datadog sends it. `target` and `applyCorrections` are sent only when they are set.
+
+`Check` is a gate for a flow. It reads the overall SLI over the window and computes the remaining error budget as `100 * (SLI - target) / (100 - target)`, in percent. `target` is required and must be above 0 and below 100, because the budget depends on it. The task fails when the budget is below `minRemainingBudget` (20 by default). With `failOnBreach: false` it succeeds and returns `passed: false`. It fails in both cases when Datadog returns errors, preview data or no SLI, so a missing number never opens the gate.
+
+```yaml
+id: deploy_when_slo_is_healthy
+namespace: company.observability
+tasks:
+  - id: budget
+    type: io.kestra.plugin.datadog.slos.Check
+    apiKey: "{{ secret('DATADOG_API_KEY') }}"
+    appKey: "{{ secret('DATADOG_APP_KEY') }}"
+    sloId: 0123456789abcdef0123456789abcdef
+    from: "{{ now() | dateAdd(-7, 'DAYS') | date('X') }}"
+    to: "{{ now() | date('X') }}"
+    target: 99.9
+    minRemainingBudget: 20
+```
 
 ### downtimes.Create and downtimes.Cancel
 
