@@ -42,8 +42,8 @@ import lombok.experimental.SuperBuilder;
         apiKey: "{{ secret('DATADOG_API_KEY') }}"
         appKey: "{{ secret('DATADOG_APP_KEY') }}"
         sloId: 0123456789abcdef0123456789abcdef
-        from: "{{ now() | dateAdd(-7, 'DAYS') | date('X') }}"
-        to: "{{ now() | date('X') }}"
+        from: "{{ now() | dateAdd(-7, 'DAYS') | timestamp }}"
+        to: "{{ now() | timestamp }}"
         target: 99.9
         minRemainingBudget: 20
     """))

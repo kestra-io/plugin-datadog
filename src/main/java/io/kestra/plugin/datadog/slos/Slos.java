@@ -5,6 +5,7 @@ import io.kestra.plugin.datadog.DatadogClient;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,10 +83,24 @@ final class Slos {
         if (corrections != null) {
             params.put("apply_correction", corrections);
         }
-        if (!(client.get("%s/history".formatted(path(id)), params).map().get("data") instanceof Map<?, ?> data)) {
+        var response = client.get("%s/history".formatted(path(id)), params).map();
+        if (hasErrors(response.get("errors"))) {
+            throw new IllegalStateException("Datadog reported errors for the history of SLO %s: %s. Fix the query or the window and run it again".formatted(id, response.get("errors")));
+        }
+        if (!(response.get("data") instanceof Map<?, ?> data)) {
             throw new IllegalStateException("Datadog returned an unexpected answer for the SLO history: a `data` object was expected");
         }
         return object(data);
+    }
+
+    static boolean hasErrors(Object errors) {
+        return switch (errors) {
+            case null -> false;
+            case Collection<?> collection -> !collection.isEmpty();
+            case Map<?, ?> map -> !map.isEmpty();
+            case CharSequence text -> !text.toString().isBlank();
+            default -> true;
+        };
     }
 
     static void window(long from, long to) {

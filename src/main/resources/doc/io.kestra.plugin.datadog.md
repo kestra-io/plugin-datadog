@@ -160,7 +160,7 @@ Exports the definitions of `dashboardIds` (1 to 100) while removing the fields t
 
 `Update` replaces the whole SLO identified by `sloId`, as Datadog does for a `PUT`, so give the complete definition. `Delete` removes the SLO. Datadog refuses to delete an SLO that a monitor or a dashboard still uses and the task does not force it. Only HTTP 404 can be ignored with `ignoreNotFound: true`.
 
-Datadog has no validation call for SLOs. `Create.dryRun: true` returns the definition that would be sent and makes no request. `Update.dryRun: true` and `Delete.dryRun: true` read the SLO to check that it exists. A dry run cannot check the definition, so Datadog can still refuse one that passed.
+Datadog has no validation call for SLOs. `Create.dryRun: true` returns the definition that would be sent and makes no request. `Update.dryRun: true` reads the SLO to check that it exists. `Delete.dryRun: true` also asks Datadog whether the SLO can be deleted and fails with the usages that block it. A dry run cannot check the definition, so Datadog can still refuse one that passed.
 
 ### slos.History and slos.Check
 
@@ -177,8 +177,8 @@ tasks:
     apiKey: "{{ secret('DATADOG_API_KEY') }}"
     appKey: "{{ secret('DATADOG_APP_KEY') }}"
     sloId: 0123456789abcdef0123456789abcdef
-    from: "{{ now() | dateAdd(-7, 'DAYS') | date('X') }}"
-    to: "{{ now() | date('X') }}"
+    from: "{{ now() | dateAdd(-7, 'DAYS') | timestamp }}"
+    to: "{{ now() | timestamp }}"
     target: 99.9
     minRemainingBudget: 20
 ```

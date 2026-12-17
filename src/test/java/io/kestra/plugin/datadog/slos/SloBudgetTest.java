@@ -76,6 +76,36 @@ class SloBudgetTest extends AbstractDatadogTest {
     }
 
     @Test
+    void checkAndHistoryFailOnTheTopLevelErrorsOfDatadogButNotOnEmptyOnes() throws Exception {
+        for (var errors : List.of("[{\"error\":\"query failed\"}]", "\"query failed\"", "{\"query\":\"failed\"}")) {
+            server.reply("GET", "/api/v1/slo/abc123/history", 200, "{\"data\":{\"overall\":{\"sli_value\":100,\"errors\":[]}},\"errors\":%s}".formatted(errors));
+            var error = assertThrows(IllegalStateException.class, () -> check().failOnBreach(Property.ofValue(false)).build().run(runContext()), errors);
+            assertTrue(error.getMessage().contains("abc123"));
+            server.reply("GET", "/api/v1/slo/abc123/history", 200, "{\"data\":{\"overall\":{\"sli_value\":100,\"errors\":[]}},\"errors\":%s}".formatted(errors));
+            assertThrows(IllegalStateException.class, () -> history().build().run(runContext()), errors);
+        }
+        for (var errors : List.of("[]", "\"\"", "null", "{}")) {
+            server.reply("GET", "/api/v1/slo/abc123/history", 200, "{\"data\":{\"overall\":{\"sli_value\":100,\"errors\":[]}},\"errors\":%s}".formatted(errors));
+            assertTrue(check().build().run(runContext()).getPassed(), errors);
+        }
+    }
+
+    @Test
+    void theTimeWindowOfEveryExampleRendersAsEpochSeconds() throws Exception {
+        var before = System.currentTimeMillis() / 1000;
+        for (var task : List.of(Check.class, History.class)) {
+            var code = String.join("\n", task.getAnnotation(io.kestra.core.models.annotations.Plugin.class).examples()[0].code());
+            @SuppressWarnings("unchecked")
+            var flow = (Map<String, Object>) io.kestra.core.serializers.JacksonMapper.ofYaml().readValue(code, Map.class);
+            @SuppressWarnings("unchecked")
+            var step = (Map<String, Object>) ((List<?>) flow.get("tasks")).getFirst();
+            var from = Long.parseLong(runContext().render((String) step.get("from")));
+            var to = Long.parseLong(runContext().render((String) step.get("to")));
+            assertTrue(to >= before && to - from == 7 * 24 * 3600, task.getName());
+        }
+    }
+
+    @Test
     void checkRejectsAnInvertedWindowAndATargetOutsideZeroAndOneHundredBeforeAnyRequest() {
         assertThrows(IllegalArgumentException.class, () -> check().to(Property.ofValue(100L)).build().run(runContext()));
         for (var target : new double[]{0, 100, 101}) {

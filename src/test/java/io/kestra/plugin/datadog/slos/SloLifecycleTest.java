@@ -149,10 +149,23 @@ class SloLifecycleTest extends AbstractDatadogTest {
 
         server.requests.clear();
         server.reply("GET", "/api/v1/slo/abc123", 200, "{\"data\":{\"id\":\"abc123\"}}");
+        server.reply("GET", "/api/v1/slo/can_delete", 200, "{\"data\":{\"ok\":[\"abc123\"]},\"errors\":null}");
         var dry = delete().dryRun(Property.ofValue(true)).build().run(runContext());
         assertTrue(dry.getDryRun());
         assertFalse(dry.getDeleted());
-        assertEquals(List.of("GET"), server.requests.stream().map(r -> r.method()).toList());
+        assertEquals(List.of("/api/v1/slo/abc123", "/api/v1/slo/can_delete"), server.requests.stream().map(r -> r.path()).toList());
+        assertEquals("ids=abc123", server.requests.getLast().query());
+        assertTrue(server.requests.stream().noneMatch(r -> r.method().equals("DELETE")));
+    }
+
+    @Test
+    void deleteDryRunFailsWithTheUsagesThatBlockTheDeletion() throws Exception {
+        server.reply("GET", "/api/v1/slo/abc123", 200, "{\"data\":{\"id\":\"abc123\"}}");
+        server.reply("GET", "/api/v1/slo/can_delete", 409, "{\"data\":{\"ok\":[]},\"errors\":{\"abc123\":\"Used by the dashboard Orders\"}}");
+        var error = assertThrows(IllegalStateException.class, () -> delete().dryRun(Property.ofValue(true)).build().run(runContext()));
+        assertTrue(error.getMessage().contains("abc123"));
+        assertTrue(error.getMessage().contains("Used by the dashboard Orders"));
+        assertTrue(server.requests.stream().noneMatch(r -> r.method().equals("DELETE")));
     }
 
     @Test

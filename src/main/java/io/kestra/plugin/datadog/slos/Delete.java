@@ -18,6 +18,7 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
+import java.util.List;
 import java.util.Map;
 
 @SuperBuilder
@@ -57,7 +58,7 @@ public class Delete extends AbstractDatadogTask implements RunnableTask<Delete.O
     private Property<Boolean> ignoreNotFound;
 
     @Schema(title = "Dry run", description = """
-        False by default. Reads the SLO to check that it exists without deleting it.
+        False by default. Checks that the SLO exists and that Datadog allows deleting it, because no monitor or dashboard uses it, without deleting it.
         Needs slos_read instead of slos_write.
         """)
     @PluginProperty(group = "advanced")
@@ -72,6 +73,11 @@ public class Delete extends AbstractDatadogTask implements RunnableTask<Delete.O
             try {
                 if (rDryRun) {
                     client.get(Slos.path(rId), Map.of());
+                    var check = client.get("%s/can_delete".formatted(Slos.PATH), Map.of("ids", rId), 409).map();
+                    if (!(check.get("data") instanceof Map<?, ?> data && data.get("ok") instanceof List<?> ok && ok.contains(rId))) {
+                        var usage = check.get("errors") instanceof Map<?, ?> errors && errors.get(rId) != null ? errors.get(rId) : check.get("errors");
+                        throw new IllegalStateException("Datadog would refuse to delete the SLO %s: %s. Remove its usages first".formatted(rId, usage));
+                    }
                     return Output.builder().sloId(rId).deleted(false).dryRun(true).build();
                 }
                 client.delete(Slos.path(rId));
