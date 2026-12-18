@@ -5,6 +5,7 @@
 - Provides plugin components under `io.kestra.plugin.datadog`.
 - Tasks: `events.Create`, `metrics.Submit`, `metrics.Query`, `monitors.List`, `downtimes.Create`, `downtimes.Cancel`, `logs.Send`, `logs.Search`.
   Dashboard management: `dashboards.List`, `dashboards.Get`, `dashboards.Create`, `dashboards.Update`, `dashboards.Delete`, `dashboards.Export` and `dashboards.Apply`.
+  SLO management: `slos.List`, `slos.Get`, `slos.Create`, `slos.Update`, `slos.Delete`, `slos.History` and `slos.Check`.
   Monitor management: `monitors.Create`, `monitors.Update`, `monitors.Get`, `monitors.Delete`, `monitors.Apply`, `monitors.Validate`, `monitors.CanDelete`, `monitors.Search`, `monitors.Export` and `monitors.Configuration`.
 - Trigger: `monitors.StateChange`.
 
@@ -18,7 +19,7 @@
 
 ### Architecture
 
-Single-module plugin. Source packages under `io.kestra.plugin.datadog`: `events`, `metrics`, `monitors`, `dashboards`, `downtimes`, `logs`.
+Single-module plugin. Source packages under `io.kestra.plugin.datadog`: `events`, `metrics`, `monitors`, `dashboards`, `slos`, `downtimes`, `logs`.
 
 The tasks call the public Datadog API (v1 and v2) with Kestra's HTTP client. There is no Datadog SDK dependency.
 
@@ -30,6 +31,7 @@ The tasks call the public Datadog API (v1 and v2) with Kestra's HTTP client. The
 - `io.kestra.plugin.datadog.monitors.Export`: exports definitions to ION for Apply or YAML for editing. Known server-only fields are removed.
 - `io.kestra.plugin.datadog.dashboards.Apply`: reads `Data.From` inputs, matches each dashboard by exact title and the `managingTag` team tag, looks up the whole batch and then creates or updates the changed dashboards. Datadog has no validation call for dashboards, so a dry run only computes the diff.
 - `io.kestra.plugin.datadog.dashboards.Export`: exports definitions to ION for Apply or YAML for editing. Known server-only fields are removed.
+- `io.kestra.plugin.datadog.slos.Check`: reads `data.overall.sli_value` from the SLO history and computes the remaining error budget as `100 * (SLI - target) / (100 - target)` with decimal math. It fails on errors, preview data or a missing SLI so that a missing number never passes the gate.
 - `io.kestra.plugin.datadog.monitors.StateChange`: polling trigger. It extends `AbstractTrigger`, not `AbstractDatadogTask` and keeps a cursor (the newest `overall_state_modified` it returned) in the namespace KV store.
 
 ### Project Structure
@@ -50,6 +52,7 @@ plugin-datadog/
 - A task property cannot be named `type`: it is the task type in the flow. `metrics.Submit` calls its metric type `metricType`.
 - The tests use `MockDatadogServer`, which follows the Datadog OpenAPI description. No test has run against a live Datadog organization.
 - Monitor reads use `monitors_read`. Create, Update and Delete use `monitors_write`; Apply uses both. Dry runs use `monitors_read` and do not persist changes.
+- SLO reads use `slos_read`. Create, Update and Delete use `slos_write`. Dry runs use `slos_read` and do not persist changes.
 - Dashboard reads use `dashboards_read`. Create, Update and Delete use `dashboards_write`; Apply uses both. Dry runs use `dashboards_read` and do not persist changes.
 - Preserve Datadog fields and Apply diffs in monitor and dashboard outputs, including messages and URLs used by Export/Apply round trips. Keep authentication keys out of task string output.
 - Use type-use constraints on `Property` values and a task-bound `RunContext` in tests that exercise their render-time validation.
