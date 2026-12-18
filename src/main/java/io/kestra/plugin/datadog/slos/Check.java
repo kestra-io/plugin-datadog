@@ -31,6 +31,9 @@ import lombok.experimental.SuperBuilder;
         Reads the overall SLI of the SLO over a window and computes the remaining error budget as 100 * (SLI - target) / (100 - target), in percent.
         The task fails when the remaining budget is below minRemainingBudget, so the flow stops before a deployment or a risky change.
         It also fails when Datadog returns errors, preview data or no SLI, because a missing number must not open the gate. Needs slos_read.
+
+        For a time-slice SLO, Datadog counts missing data as uptime, so the gate can pass when no data was reported.
+        Check the metric itself too when that matters.
         """
 )
 @Plugin(examples = @Example(title = "Check the error budget before a deployment", full = true, code = """

@@ -166,7 +166,7 @@ Datadog has no validation call for SLOs. `Create.dryRun: true` returns the defin
 
 `History` returns the SLI history of one SLO over a window given in Unix epoch seconds (`from` and `to`), as Datadog sends it. `target` and `applyCorrections` are sent only when they are set.
 
-`Check` is a gate for a flow. It reads the overall SLI over the window and computes the remaining error budget as `100 * (SLI - target) / (100 - target)`, in percent. `target` is required and must be above 0 and below 100, because the budget depends on it. The task fails when the budget is below `minRemainingBudget` (20 by default). With `failOnBreach: false` it succeeds and returns `passed: false`. It fails in both cases when Datadog returns errors, preview data or no SLI, so a missing number never opens the gate.
+`Check` is a gate for a flow. It reads the overall SLI over the window and computes the remaining error budget as `100 * (SLI - target) / (100 - target)`, in percent. `target` is required and must be above 0 and below 100, because the budget depends on it. The task fails when the budget is below `minRemainingBudget` (20 by default). With `failOnBreach: false` it succeeds and returns `passed: false`. It fails in both cases when Datadog returns errors, preview data or no SLI, so a missing number never opens the gate. For a time-slice SLO, Datadog counts missing data as uptime and counts correction periods as uptime, so the gate can pass when no data was reported. Check the metric itself too when that matters.
 
 ```yaml
 id: deploy_when_slo_is_healthy

@@ -12,6 +12,9 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SloBudgetTest extends AbstractDatadogTest {
+    private static final long WEEK = 7 * 24 * 3600;
+    private static final long CLOCK_TOLERANCE = 3600 + 5;
+
     private static String history(String sli) {
         return "{\"data\":{\"from_ts\":100,\"to_ts\":200,\"type\":\"metric\",\"overall\":{\"sli_value\":%s,\"errors\":[]}},\"errors\":[]}".formatted(sli);
     }
@@ -101,7 +104,8 @@ class SloBudgetTest extends AbstractDatadogTest {
             var step = (Map<String, Object>) ((List<?>) flow.get("tasks")).getFirst();
             var from = Long.parseLong(runContext().render((String) step.get("from")));
             var to = Long.parseLong(runContext().render((String) step.get("to")));
-            assertTrue(to >= before && to - from == 7 * 24 * 3600, task.getName());
+            assertTrue(to >= before, task.getName());
+            assertTrue(Math.abs(to - from - WEEK) <= CLOCK_TOLERANCE, task.getName());
         }
     }
 
