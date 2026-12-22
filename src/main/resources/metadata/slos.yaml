@@ -1,0 +1,8 @@
+group: io.kestra.plugin.datadog.slos
+name: "slos"
+title: "Datadog SLOs"
+description: "Manage Datadog service level objectives and gate flows on their error budget."
+body: "List, read, create, replace or delete SLOs. Read the SLI history of an SLO over a window and stop a flow when the remaining error budget is too low."
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"
